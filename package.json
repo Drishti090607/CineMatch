@@ -1,0 +1,15 @@
+{
+  "name": "cinematch-app",
+  "version": "1.0.0",
+  "description": "CeneMatch full-stack movie discovery app with authentication, watchlist, CineBuddy, and TMDB proxy",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2"
+  }
+}

@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CeneMatch – Login</title>
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Outfit:wght@300;400;500;600&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="css/site.css">
+</head>
+
+<body>
+
+  <!-- ICONS: defined once here, reused below with <use href="#i-name"> -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-mail" viewBox="0 0 24 24">
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 7l9 7 9-7" />
+    </symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24">
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V8a4 4 0 018 0v3" />
+    </symbol>
+    <symbol id="i-user" viewBox="0 0 24 24">
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21c1-5 15-5 16 0" />
+    </symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24">
+      <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24">
+      <path d="M3 12h17M14 6l6 6-6 6" />
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 16 16">
+      <path d="M3 8.5l3.2 3L13 4.5" />
+    </symbol>
+  </svg>
+
+  <!-- Floating gold dust (drawn by js/script.js) -->
+  <canvas id="dust" aria-hidden="true"></canvas>
+
+  <!-- PAGE LAYOUT: two columns on desktop (artwork | login), stacked on mobile -->
+  <div class="layout">
+
+    <!-- LEFT COLUMN: your artwork + interactive effects on top of it -->
+    <section class="hero" aria-label="CeneMatch. Every Movie Has a Match.">
+      <div class="hero-backdrop"></div> <!-- blurred copy that fills the column -->
+      <div class="hero-stage" id="stage">
+        <div class="hero-art" id="art"></div> <!-- the artwork (moves with the mouse) -->
+        <div class="hero-torch" id="torch"></div> <!-- light that follows the cursor -->
+        <div class="hero-shine"></div> <!-- gold streak over the title -->
+        <div class="hero-reel-glow"></div> <!-- pulsing glow behind the reel -->
+
+        <!-- Glowing lights that travel along the film strip -->
+        <svg class="hero-film" viewBox="0 0 848 1024" aria-hidden="true">
+          <defs>
+            <filter id="blur">
+              <feGaussianBlur stdDeviation="5" />
+            </filter>
+          </defs>
+          <g fill="#ffe7a3" filter="url(#blur)">
+            <circle r="9">
+              <animateMotion dur="6s" repeatCount="indefinite"
+                path="M285 790C400 785 470 830 520 890S640 835 700 835S780 850 800 870" />
+            </circle>
+            <circle r="7">
+              <animateMotion dur="6s" begin="-2s" repeatCount="indefinite"
+                path="M285 790C400 785 470 830 520 890S640 835 700 835S780 850 800 870" />
+            </circle>
+            <circle r="8">
+              <animateMotion dur="6s" begin="-4s" repeatCount="indefinite"
+                path="M285 790C400 785 470 830 520 890S640 835 700 835S780 850 800 870" />
+            </circle>
+          </g>
+        </svg>
+
+        <!-- Invisible click areas placed over the artwork -->
+        <button class="hotspot hotspot-bucket" id="bucket" aria-label="Popcorn bucket. Click for popcorn."></button>
+        <button class="hotspot hotspot-reel" id="reel" aria-label="Film reel. Click for sparks."></button>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: the login card -->
+    <section class="login-side">
+      <div class="card" id="card">
+        <div class="panel" id="panel">
+
+          <div class="logo" id="logo" title="Action!">
+            <svg width="52" height="52" viewBox="0 0 52 52">
+              <rect x="6" y="22" width="40" height="24" rx="2" fill="#d9ac4c" />
+              <path d="M22 28v12l11-6z" fill="#1a1204" />
+              <g class="clapper">
+                <path d="M6 12l36-8 3 10-36 8z" fill="#d9ac4c" />
+                <path d="M14 18l5-6M24 16l5-6M34 14l5-6" stroke="#1a1204" stroke-width="3" />
+              </g>
+            </svg>
+          </div>
+
+          <!-- LOGIN FORM -->
+          <form class="view is-active" id="login-form" novalidate>
+            <h1 class="title">Login</h1>
+            <div class="divider">✦</div>
+            <p class="subtitle">Welcome back! Please login to your account.</p>
+
+            <div class="label-row"><label for="login-email">Email Address</label></div>
+            <div class="field">
+              <svg class="icon">
+                <use href="#i-mail" />
+              </svg>
+              <input id="login-email" type="email" placeholder="Enter your email" autocomplete="email">
+              <p class="error"></p>
+            </div>
+
+            <div class="label-row">
+              <label for="login-password">Password</label>
+              <button type="button" class="link" data-open-modal="forgot-modal">Forgot Password?</button>
+            </div>
+            <div class="field">
+              <svg class="icon">
+                <use href="#i-lock" />
+              </svg>
+              <input id="login-password" type="password" placeholder="Enter your password"
+                autocomplete="current-password">
+              <button type="button" class="eye" data-toggle-password="login-password" aria-label="Show password"><svg>
+                  <use href="#i-eye" />
+                </svg></button>
+              <p class="error"></p>
+            </div>
+
+            <label class="checkbox">
+              <input type="checkbox" id="remember" checked>
+              <span class="box"><svg>
+                  <use href="#i-check" />
+                </svg></span>
+              Remember me
+            </label>
+
+            <button class="btn-gold" type="submit"><span>Login</span><svg>
+                <use href="#i-arrow" />
+              </svg></button>
+
+            <div class="or">or continue with</div>
+            <div class="social">
+              <button type="button" data-social="Google">
+                <svg viewBox="0 0 24 24">
+                  <path fill="#4285F4"
+                    d="M22 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.6a4.8 4.8 0 01-2.1 3.1v2.6h3.4c2-1.8 3.1-4.5 3.1-7.5z" />
+                  <path fill="#34A853"
+                    d="M12 22c2.8 0 5.2-.9 6.9-2.5l-3.4-2.6c-.9.6-2.1 1-3.5 1-2.7 0-5-1.8-5.8-4.3H2.7v2.7A10 10 0 0012 22z" />
+                  <path fill="#FBBC05" d="M6.2 13.6a6 6 0 010-3.8V7.1H2.7a10 10 0 000 9.200z" />
+                  <path fill="#EA4335" d="M12 6c1.5 0 2.9.5 4 1.6l3-3A10 10 0 002.7 7.1l3.5 2.7C7 7.8 9.3 6 12 6z" />
+                </svg>
+                Google
+              </button>
+              <button type="button" data-social="Facebook">
+                <svg viewBox="0 0 24 24">
+                  <path fill="#1877F2"
+                    d="M14 8V6.5c0-.7.2-1.2 1.3-1.2H17V2.2C16.6 2.1 15.7 2 14.700 2 12.300 2 10.800 3.400 10.800 6v2H8v3.300h2.800V22H14V11.300h2.700L17.100 8z" />
+                </svg>
+                Facebook
+              </button>
+            </div>
+            <p class="switch">Don’t have an account? <button type="button" class="link"
+                data-show-view="signup-form">Sign up</button></p>
+          </form>
+
+          <!-- SIGN UP FORM -->
+          <form class="view" id="signup-form" novalidate>
+            <h1 class="title">Sign up</h1>
+            <div class="divider">✦</div>
+            <p class="subtitle">Create your account and find your match.</p>
+
+            <div class="label-row"><label for="signup-name">Full Name</label></div>
+            <div class="field">
+              <svg class="icon">
+                <use href="#i-user" />
+              </svg>
+              <input id="signup-name" placeholder="Enter your name" autocomplete="name">
+              <p class="error"></p>
+            </div>
+
+            <div class="label-row"><label for="signup-email">Email Address</label></div>
+            <div class="field">
+              <svg class="icon">
+                <use href="#i-mail" />
+              </svg>
+              <input id="signup-email" type="email" placeholder="Enter your email" autocomplete="email">
+              <p class="error"></p>
+            </div>
+
+            <div class="label-row"><label for="signup-password">Password</label></div>
+            <div class="field">
+              <svg class="icon">
+                <use href="#i-lock" />
+              </svg>
+              <input id="signup-password" type="password" placeholder="At least 8 characters"
+                autocomplete="new-password">
+              <button type="button" class="eye" data-toggle-password="signup-password" aria-label="Show password"><svg>
+                  <use href="#i-eye" />
+                </svg></button>
+              <p class="error"></p>
+            </div>
+
+            <button class="btn-gold" type="submit"><span>Create account</span><svg>
+                <use href="#i-arrow" />
+              </svg></button>
+            <p class="switch">Already have an account? <button type="button" class="link"
+                data-show-view="login-form">Login</button></p>
+          </form>
+
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- FORGOT / RESET PASSWORD POPUP -->
+  <div class="modal" id="forgot-modal">
+    <div class="modal-box">
+      <form id="forgot-form" novalidate>
+        <h2>Reset password</h2>
+        <p>Enter your email and we’ll generate a password reset token.</p>
+        <div class="field">
+          <svg class="icon">
+            <use href="#i-mail" />
+          </svg>
+          <input id="forgot-email" type="email" placeholder="Enter your email" aria-label="Email">
+          <p class="error"></p>
+        </div>
+        <div class="modal-buttons">
+          <button class="btn-gold btn-outline" type="button" data-close-modal>Cancel</button>
+          <button class="btn-gold" type="submit">Send token</button>
+        </div>
+        <p class="switch" style="margin-top:14px">Already have a token? <button type="button" class="link" id="show-reset-step">Enter reset token</button></p>
+      </form>
+
+      <form id="reset-form" style="display:none" novalidate>
+        <h2>Set new password</h2>
+        <p id="reset-desc">Paste your reset token and choose a new password.</p>
+        <div class="field" id="reset-token-field">
+          <svg class="icon">
+            <use href="#i-lock" />
+          </svg>
+          <input id="reset-token" placeholder="Paste reset token" autocomplete="off" aria-label="Reset token">
+          <p class="error"></p>
+        </div>
+        <div class="field">
+          <svg class="icon">
+            <use href="#i-lock" />
+          </svg>
+          <input id="reset-password" type="password" placeholder="New password (8+ chars, letter &amp; number)" autocomplete="new-password" aria-label="New password">
+          <button type="button" class="eye" data-toggle-password="reset-password" aria-label="Show password"><svg>
+              <use href="#i-eye" />
+            </svg></button>
+          <p class="error"></p>
+        </div>
+        <div class="modal-buttons">
+          <button class="btn-gold btn-outline" type="button" id="back-to-forgot">Back</button>
+          <button class="btn-gold" type="submit">Update password</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- OAUTH SETUP INFO POPUP (shown only if OAuth keys are not set in .env yet) -->
+  <div class="modal" id="oauth-modal">
+    <div class="modal-box">
+      <h2 id="oauth-title">Sign in with Google</h2>
+      <p id="oauth-desc">To enable social login, add your OAuth keys to <code>.env</code> and restart the server.</p>
+      <div class="modal-buttons">
+        <button class="btn-gold btn-outline" type="button" data-close-modal>Close</button>
+        <button class="btn-gold" type="button" id="oauth-use-email">Use Email Sign up</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUCCESS SCREEN after login / sign up -->
+  <div class="welcome" id="welcome">
+    <h2 id="welcome-name">Welcome</h2>
+    <p>Every Movie Has a Match.</p>
+    <button class="btn-gold" id="signout">Sign out</button>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <!-- MOVIE SITE: filled in by the script at the bottom, shown after login -->
+  <div id="site"></div>
+
+  <script src="/vendor/supabase.js"></script>
+  <script src="js/script.js"></script>
+  <script src="js/site.js"></script>
+</body>
+
+</html>
