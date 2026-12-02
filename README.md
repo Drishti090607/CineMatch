@@ -4,7 +4,7 @@ CineMatch is a static HTML/CSS/JavaScript frontend served by an Express backend.
 
 ## Architecture
 
-- `index.html`, `css/`, and `js/` provide the existing frontend.
+- `public/index.html`, `public/css/`, and `public/js/` provide the existing frontend.
 - `server/index.js` creates the Express application.
 - `server/routes/` contains authentication, watchlist, chat, and movie API routes.
 - `server/middleware/auth.js` verifies Supabase access tokens and derives user identity.
@@ -76,7 +76,7 @@ Tests marked mocked cover unavailable external services only. Live TMDB, Gemini,
 ## Vercel
 
 1. Import the GitHub repository in Vercel.
-2. Add `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `TMDB_API_KEY`, `GEMINI_API_KEY`, `OMDB_API_KEY`, and `APP_URL`.
+2. Add `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `TMDB_API_KEY`, `GEMINI_API_KEY`, `OMDB_API_KEY`, and `APP_URL` to every Vercel environment where you will run CineMatch (Preview and Production as needed).
 3. Set `APP_URL` to the exact deployed HTTPS origin.
 4. Configure Supabase redirect URLs for that origin.
 5. Deploy only after SQL migration and credential checks pass.

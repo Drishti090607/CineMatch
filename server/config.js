@@ -30,6 +30,11 @@ const APP_URL = (process.env.APP_URL || "").trim().replace(/\/+$/, "");
 const isValidSupabaseUrl = /^https?:\/\/[^/]+/i.test(SUPABASE_URL) && !/your_supabase/i.test(SUPABASE_URL);
 const isValidSupabaseKey = Boolean(SUPABASE_ANON_KEY) && !/your_supabase/i.test(SUPABASE_ANON_KEY);
 const SUPABASE_ENABLED = isValidSupabaseUrl && isValidSupabaseKey;
+const NODE_ENV = process.env.NODE_ENV || "development";
+
+if (process.env.VERCEL && !SUPABASE_ENABLED) {
+  throw new Error("SUPABASE_URL and SUPABASE_ANON_KEY are required on Vercel.");
+}
 
 const SESSION_SECRET =
   (process.env.SESSION_SECRET || "").trim() ||
@@ -40,7 +45,7 @@ module.exports = {
   DB_PATH,
   PORT,
   APP_URL,
-  NODE_ENV: process.env.NODE_ENV || "development",
+  NODE_ENV,
   TMDB_API_KEY,
   OMDB_API_KEY,
   GEMINI_API_KEY,

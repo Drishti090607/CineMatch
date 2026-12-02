@@ -17,7 +17,7 @@ test("watchlist rejects unauthenticated reads", async () => {
   assert.equal(res.status, 401);
 });
 
-test("watchlist rejects invalid status", async () => {
+test("watchlist rejects requests with an invalid bearer token", async () => {
   const res = await request("/api/watchlist/movie-1", {
     method: "PUT",
     headers: { Authorization: "Bearer invalid", "Content-Type": "application/json" },

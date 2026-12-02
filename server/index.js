@@ -19,6 +19,10 @@ app.use((_req, res, next) => {
 
 app.use(express.json({ limit: "2mb" }));
 
+app.get("/vendor/supabase.js", (_req, res) => {
+  res.sendFile(path.join(ROOT_DIR, "node_modules", "@supabase", "supabase-js", "dist", "umd", "supabase.js"));
+});
+
 app.get("/api/health", (_req, res) => {
   res.json({ ok: true, time: new Date().toISOString() });
 });
@@ -32,15 +36,14 @@ app.use("/api", (_req, res) => {
   res.status(404).json({ error: "API route not found." });
 });
 
-// Serve ONLY public frontend files (never expose .env, server/, data/, or package.json)
-app.use("/css", express.static(path.join(ROOT_DIR, "css"), { dotfiles: "deny" }));
-app.use("/js", express.static(path.join(ROOT_DIR, "js"), { dotfiles: "deny" }));
-app.get("/vendor/supabase.js", (_req, res) => {
-  res.sendFile(path.join(ROOT_DIR, "node_modules", "@supabase", "supabase-js", "dist", "umd", "supabase.js"));
-});
+const PUBLIC_DIR = path.join(ROOT_DIR, "public");
+
+// Serve only explicitly public frontend assets.
+app.use("/css", express.static(path.join(PUBLIC_DIR, "css"), { dotfiles: "deny" }));
+app.use("/js", express.static(path.join(PUBLIC_DIR, "js"), { dotfiles: "deny" }));
 
 app.get(["/", "/index.html"], (_req, res) => {
-  res.sendFile(path.join(ROOT_DIR, "index.html"));
+  res.sendFile(path.join(PUBLIC_DIR, "index.html"));
 });
 
 app.use((_req, res) => {

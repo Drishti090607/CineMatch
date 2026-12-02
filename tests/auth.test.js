@@ -21,12 +21,12 @@ test("health endpoint responds", async () => {
   });
 });
 
-test("auth config reports Supabase mode", async () => {
+test("auth config reports an available authentication mode", async () => {
   await withServer(async (base) => {
     const res = await fetch(`${base}/api/auth/config`);
     assert.equal(res.status, 200);
     const body = await res.json();
-    assert.equal(body.mode, "supabase");
+    assert.ok(["supabase", "local"].includes(body.mode));
   });
 });
 

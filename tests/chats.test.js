@@ -26,11 +26,11 @@ test("CineBuddy rejects unauthenticated messages", async () => {
   assert.equal(res.status, 401);
 });
 
-test("CineBuddy rejects oversized messages for authenticated-shaped requests", async () => {
+test("CineBuddy rejects requests with an invalid bearer token", async () => {
   const res = await request("/api/cinebuddy/reply", {
     method: "POST",
     headers: { Authorization: "Bearer invalid", "Content-Type": "application/json" },
-    body: JSON.stringify({ message: "x".repeat(1201) }),
+    body: JSON.stringify({ message: "recommend a comedy" }),
   });
   assert.equal(res.status, 401);
 });

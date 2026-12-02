@@ -1,13 +1,13 @@
 create extension if not exists pgcrypto;
 
-create table if not public.profiles (
+create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   name text,
   email text,
   created_at timestamptz not null default now()
 );
 
-create table if not public.watchlist (
+create table if not exists public.watchlist (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   movie_id text not null,
@@ -17,7 +17,7 @@ create table if not public.watchlist (
   unique (user_id, movie_id)
 );
 
-create table if not public.chats (
+create table if not exists public.chats (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   title text not null default '',
