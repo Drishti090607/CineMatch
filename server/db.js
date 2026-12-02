@@ -1,7 +1,13 @@
 const fs = require("node:fs");
 const path = require("node:path");
+const { DB_PATH, SUPABASE_ENABLED } = require("./config");
+
+if (SUPABASE_ENABLED) {
+  module.exports = { db: null, cleanupExpired() {} };
+  return;
+}
+
 const { DatabaseSync } = require("node:sqlite");
-const { DB_PATH } = require("./config");
 
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 

@@ -1,6 +1,7 @@
 const crypto = require("node:crypto");
 const express = require("express");
 const { db } = require("../db");
+const { supabase, createUserSupabase } = require("../supabase");
 const {
   NODE_ENV,
   APP_URL,
@@ -24,6 +25,17 @@ const {
 
 const router = express.Router();
 
+function supabaseError(error) {
+  if (!error) return "Authentication failed.";
+  if (/already been registered|already exists/i.test(error.message || "")) {
+    return "An account with this email already exists.";
+  }
+  if (/invalid login|invalid credentials/i.test(error.message || "")) {
+    return "Email or password is incorrect.";
+  }
+  return error.message || "Authentication failed.";
+}
+
 const isEmail = (text) => typeof text === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(text);
 const isStrongPassword = (text) =>
   typeof text === "string" && text.length >= 8 && /\d/.test(text) && /[A-Za-z]/.test(text);
@@ -44,7 +56,7 @@ function verifyPassword(password, stored) {
   return crypto.timingSafeEqual(derived, original);
 }
 
-router.post("/signup", (req, res) => {
+router.post("/signup", async (req, res) => {
   const name = String(req.body?.name || "").trim();
   const email = String(req.body?.email || "").trim().toLowerCase();
   const password = String(req.body?.password || "");
@@ -57,6 +69,30 @@ router.post("/signup", (req, res) => {
   }
   if (!isStrongPassword(password)) {
     return res.status(400).json({ field: "signup-password", error: "Use 8+ characters with letters and a number." });
+  }
+  if (SUPABASE_ENABLED && supabase) {
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { data: { name }, emailRedirectTo: `${APP_URL || getBaseUrl(req)}/` },
+    });
+    if (error) {
+      const duplicate = /already been registered|already exists/i.test(error.message || "");
+      return res.status(duplicate ? 409 : 400).json({
+        field: "signup-email",
+        error: duplicate ? "An account with this email already exists." : supabaseError(error),
+      });
+    }
+    if (data?.session && data.user) {
+      return res.status(201).json({
+        user: {
+          id: data.user.id,
+          name: data.user.user_metadata?.name || name,
+          email: data.user.email || email,
+        },
+      });
+    }
+    return res.status(202).json({ ok: true, message: "Account created. Check your email to confirm the account." });
   }
 
   const existing = db.prepare("SELECT id FROM users WHERE email = ?").get(email);
@@ -77,7 +113,7 @@ router.post("/signup", (req, res) => {
   res.status(201).json({ user: { id: userId, name, email } });
 });
 
-router.post("/login", (req, res) => {
+router.post("/login", async (req, res) => {
   const email = String(req.body?.email || "").trim().toLowerCase();
   const password = String(req.body?.password || "");
   const remember = req.body?.remember !== false;
@@ -87,6 +123,21 @@ router.post("/login", (req, res) => {
   }
   if (!password) {
     return res.status(400).json({ field: "login-password", error: "Enter your password." });
+  }
+  if (SUPABASE_ENABLED && supabase) {
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error || !data?.user) {
+      return res.status(401).json({ field: "login-password", error: supabaseError(error) });
+    }
+    const u = data.user;
+    return res.json({
+      session: data.session,
+      user: {
+        id: u.id,
+        name: u.user_metadata?.name || u.user_metadata?.full_name || u.email?.split("@")[0] || "Movie Lover",
+        email: u.email || email,
+      },
+    });
   }
 
   const user = db
@@ -110,7 +161,10 @@ router.post("/login", (req, res) => {
   res.json({ user: { id: user.id, name: user.name, email: user.email } });
 });
 
-router.post("/logout", (req, res) => {
+router.post("/logout", async (req, res) => {
+  if (SUPABASE_ENABLED && supabase) {
+    return res.json({ ok: true });
+  }
   const user = getSessionUser(req);
   if (user) {
     db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(user.tokenHash);
@@ -123,41 +177,63 @@ router.get("/me", requireAuth, (req, res) => {
   res.json({ user: { id: req.user.id, name: req.user.name, email: req.user.email } });
 });
 
-router.post("/forgot-password", (req, res) => {
+router.post("/forgot-password", async (req, res) => {
   const email = String(req.body?.email || "").trim().toLowerCase();
   if (!isEmail(email)) {
     return res.status(400).json({ field: "forgot-email", error: "Enter a valid email address." });
   }
-
-  const user = db.prepare("SELECT id FROM users WHERE email = ?").get(email);
-  if (user) {
-    const rawToken = crypto.randomBytes(24).toString("hex");
-    const tokenHash = hashToken(rawToken);
-    const expiresAt = Date.now() + 30 * 60 * 1000;
-    db.prepare("DELETE FROM password_resets WHERE user_id = ?").run(user.id);
-    db.prepare(
-      "INSERT INTO password_resets (token_hash, user_id, expires_at, used) VALUES (?, ?, ?, 0)"
-    ).run(tokenHash, user.id, expiresAt);
-
-    if (NODE_ENV !== "production") {
-      console.log(`[CeneMatch] Password reset token for ${email}: ${rawToken}`);
+  if (SUPABASE_ENABLED && supabase) {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${APP_URL || getBaseUrl(req)}/`,
+    });
+    if (error) {
+      return res.status(400).json({ field: "forgot-email", error: supabaseError(error) });
+    }
+  } else {
+    const user = db.prepare("SELECT id FROM users WHERE email = ?").get(email);
+    if (user) {
+      const rawToken = crypto.randomBytes(24).toString("hex");
+      const tokenHash = hashToken(rawToken);
+      const expiresAt = Date.now() + 30 * 60 * 1000;
+      db.prepare("DELETE FROM password_resets WHERE user_id = ?").run(user.id);
+      db.prepare(
+        "INSERT INTO password_resets (token_hash, user_id, expires_at, used) VALUES (?, ?, ?, 0)"
+      ).run(tokenHash, user.id, expiresAt);
+      if (NODE_ENV !== "production") {
+        console.log(`[CeneMatch] Password reset token for ${email}: ${rawToken}`);
+      }
     }
   }
-
   res.json({
     ok: true,
     message: `If ${email} has an account, a password reset link has been generated.`,
   });
 });
 
-router.post("/reset-password", (req, res) => {
+router.post("/reset-password", async (req, res) => {
   const rawToken = String(req.body?.token || "").trim();
   const password = String(req.body?.password || "");
 
-  if (!rawToken) return res.status(400).json({ error: "Reset token is required." });
   if (!isStrongPassword(password)) {
     return res.status(400).json({ error: "Use 8+ characters with letters and a number." });
   }
+  if (SUPABASE_ENABLED && supabase) {
+    const bearer = (req.headers.authorization || "").replace(/^Bearer\s+/i, "").trim();
+    const userClient = createUserSupabase(bearer);
+    if (!userClient) return res.status(401).json({ error: "Authentication required." });
+    const { data, error } = await userClient.auth.updateUser({ password });
+    if (error) return res.status(400).json({ error: supabaseError(error) });
+    const u = data?.user;
+    return res.json({
+      ok: true,
+      user: u ? {
+        id: u.id,
+        name: u.user_metadata?.name || u.user_metadata?.full_name || u.email?.split("@")[0] || "Movie Lover",
+        email: u.email || "",
+      } : null,
+    });
+  }
+  if (!rawToken) return res.status(400).json({ error: "Reset token is required." });
 
   const tokenHash = hashToken(rawToken);
   const reset = db

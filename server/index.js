@@ -1,6 +1,6 @@
 const path = require("node:path");
 const express = require("express");
-const { PORT, ROOT_DIR } = require("./config");
+const { PORT, ROOT_DIR, SUPABASE_ENABLED } = require("./config");
 const { cleanupExpired } = require("./db");
 const authRoutes = require("./routes/auth");
 const watchlistRoutes = require("./routes/watchlist");
@@ -52,8 +52,13 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: "Internal server error." });
 });
 
-setInterval(cleanupExpired, 60 * 60 * 1000).unref();
+if (require.main === module) {
+  if (!SUPABASE_ENABLED) {
+    setInterval(cleanupExpired, 60 * 60 * 1000).unref();
+  }
+  app.listen(PORT, () => {
+    console.log(`CeneMatch server running on http://localhost:${PORT}`);
+  });
+}
 
-app.listen(PORT, () => {
-  console.log(`CeneMatch server running on http://localhost:${PORT}`);
-});
+module.exports = app;

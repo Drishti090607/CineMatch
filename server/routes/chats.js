@@ -71,8 +71,9 @@ router.post("/chats", requireAuth, async (req, res) => {
 });
 
 router.put("/chats/:id", requireAuth, async (req, res) => {
-  const chatId = Number(req.params.id);
-  if (!Number.isInteger(chatId) || chatId <= 0) {
+  const rawChatId = String(req.params.id || "");
+  const chatId = SUPABASE_ENABLED ? rawChatId : Number(rawChatId);
+  if (SUPABASE_ENABLED ? !/^[0-9a-f-]{36}$/i.test(rawChatId) : (!Number.isInteger(chatId) || chatId <= 0)) {
     return res.status(400).json({ error: "Invalid chat id." });
   }
 
@@ -125,8 +126,9 @@ router.put("/chats/:id", requireAuth, async (req, res) => {
 });
 
 router.delete("/chats/:id", requireAuth, async (req, res) => {
-  const chatId = Number(req.params.id);
-  if (!Number.isInteger(chatId) || chatId <= 0) {
+  const rawChatId = String(req.params.id || "");
+  const chatId = SUPABASE_ENABLED ? rawChatId : Number(rawChatId);
+  if (SUPABASE_ENABLED ? !/^[0-9a-f-]{36}$/i.test(rawChatId) : (!Number.isInteger(chatId) || chatId <= 0)) {
     return res.status(400).json({ error: "Invalid chat id." });
   }
   if (SUPABASE_ENABLED && req.supabase) {
@@ -285,12 +287,16 @@ function localCineReply(text, catalog) {
 router.post("/cinebuddy/reply", requireAuth, async (req, res) => {
   const message = String(req.body?.message || "").trim();
   if (!message) return res.status(400).json({ error: "Message is required." });
+  if (message.length > 1200) return res.status(400).json({ error: "Message is too long." });
 
-  const catalog = Array.isArray(req.body?.catalog) ? req.body.catalog : [];
+  const catalog = Array.isArray(req.body?.catalog) ? req.body.catalog.slice(0, 80) : [];
   const reply = (await askGemini(message, catalog)) || localCineReply(message, catalog);
 
-  const chatId = Number(req.body?.chatId);
-  if (Number.isInteger(chatId) && chatId > 0) {
+  const chatId = String(req.body?.chatId || "").trim();
+  const validChatId = SUPABASE_ENABLED
+    ? /^[0-9a-f-]{36}$/i.test(chatId)
+    : Number.isInteger(Number(chatId)) && Number(chatId) > 0;
+  if (validChatId) {
     if (SUPABASE_ENABLED && req.supabase) {
       const { data: existing } = await req.supabase
         .from("chats")

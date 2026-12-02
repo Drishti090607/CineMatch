@@ -1,9 +1,35 @@
+const dns = require("node:dns");
+const https = require("node:https");
 const express = require("express");
 const { db } = require("../db");
-const { TMDB_API_KEY, OMDB_API_KEY } = require("../config");
+const { TMDB_API_KEY, OMDB_API_KEY, SUPABASE_ENABLED } = require("../config");
 const { requireAuth } = require("../middleware/auth");
 
 const router = express.Router();
+const memoryCache = new Map();
+const dnsCache = new Map();
+
+function readCache(cacheKey) {
+  if (SUPABASE_ENABLED) {
+    const entry = memoryCache.get(cacheKey);
+    if (entry && entry.expiresAt > Date.now()) return entry.payload;
+    if (entry) memoryCache.delete(cacheKey);
+    return null;
+  }
+  const cached = db.prepare("SELECT payload_json, expires_at FROM tmdb_cache WHERE cache_key = ?").get(cacheKey);
+  if (cached && cached.expires_at > Date.now()) return cached.payload_json;
+  return null;
+}
+
+function writeCache(cacheKey, payload, ttlMs) {
+  if (SUPABASE_ENABLED) {
+    memoryCache.set(cacheKey, { payload, expiresAt: Date.now() + ttlMs });
+    return;
+  }
+  db.prepare(
+    "INSERT OR REPLACE INTO tmdb_cache (cache_key, payload_json, expires_at) VALUES (?, ?, ?)"
+  ).run(cacheKey, payload, Date.now() + ttlMs);
+}
 
 const isShortKey = (k) => k.length > 0 && k.length <= 12;
 const ALLOWED_EXACT = new Set([
@@ -26,6 +52,29 @@ function getEffectiveKeys() {
 }
 
 async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 9000) {
+  const parsedUrl = new URL(url);
+  if (parsedUrl.protocol === "https:" && ["api.themoviedb.org", "www.omdbapi.com"].includes(parsedUrl.hostname)) {
+    let addresses = dnsCache.get(parsedUrl.hostname);
+    if (!addresses || addresses.expiresAt <= Date.now()) {
+      try {
+        addresses = {
+          values: await resolveWithPublicDns(parsedUrl.hostname),
+          expiresAt: Date.now() + 5 * 60 * 1000,
+        };
+        dnsCache.set(parsedUrl.hostname, addresses);
+      } catch {
+        addresses = null;
+      }
+    }
+    if (addresses?.values.length) {
+      try {
+        return await fetchJsonWithResolvedAddress(parsedUrl, options, timeoutMs, addresses.values[0]);
+      } catch {
+        dnsCache.delete(parsedUrl.hostname);
+      }
+    }
+  }
+
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
@@ -41,6 +90,61 @@ async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 9000) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+function resolveWithPublicDns(hostname) {
+  const resolver = new dns.promises.Resolver();
+  resolver.setServers(["1.1.1.1"]);
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      resolver.cancel();
+      reject(new Error("Public DNS lookup timed out."));
+    }, 1500);
+  });
+  return Promise.race([resolver.resolve4(hostname), timeout]).finally(() => clearTimeout(timer));
+}
+
+function fetchJsonWithResolvedAddress(url, options, timeoutMs, address) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      const error = new Error("Upstream request timed out.");
+      error.name = "AbortError";
+      request.destroy(error);
+    }, timeoutMs);
+    const request = https.request(url, {
+      method: options.method || "GET",
+      headers: options.headers || {},
+      lookup: (_hostname, lookupOptions, callback) => {
+        if (lookupOptions.all) callback(null, [{ address, family: 4 }]);
+        else callback(null, address, 4);
+      },
+    }, (response) => {
+      let text = "";
+      response.setEncoding("utf8");
+      response.on("data", (chunk) => { text += chunk; });
+      response.on("end", () => {
+        clearTimeout(timer);
+        let json = null;
+        try {
+          json = JSON.parse(text);
+        } catch {
+          json = null;
+        }
+        resolve({
+          status: response.statusCode || 502,
+          ok: Boolean(response.statusCode && response.statusCode >= 200 && response.statusCode < 300),
+          json,
+          text,
+        });
+      });
+    });
+    request.on("error", (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+    request.end();
+  });
 }
 
 router.get("/status", (_req, res) => {
@@ -68,12 +172,8 @@ router.get("/omdb", requireAuth, async (req, res) => {
   if (year) qs.set("y", year);
   const cacheKey = `omdb:${title.toLowerCase()}:${year}`;
 
-  const cached = db
-    .prepare("SELECT payload_json, expires_at FROM tmdb_cache WHERE cache_key = ?")
-    .get(cacheKey);
-  if (cached && cached.expires_at > Date.now()) {
-    return res.type("application/json").send(cached.payload_json);
-  }
+  const cached = readCache(cacheKey);
+  if (cached) return res.type("application/json").send(cached);
 
   try {
     const upstream = await fetchJsonWithTimeout(`https://www.omdbapi.com/?${qs.toString()}`);
@@ -84,9 +184,7 @@ router.get("/omdb", requireAuth, async (req, res) => {
       return res.status(502).json({ error: `OMDb answered with status ${upstream.status}` });
     }
     const payload = JSON.stringify(upstream.json);
-    db.prepare(
-      "INSERT OR REPLACE INTO tmdb_cache (cache_key, payload_json, expires_at) VALUES (?, ?, ?)"
-    ).run(cacheKey, payload, Date.now() + 24 * 3600 * 1000);
+    writeCache(cacheKey, payload, 24 * 3600 * 1000);
     return res.type("application/json").send(payload);
   } catch (err) {
     return res.status(504).json({
@@ -120,12 +218,8 @@ router.get("/*", requireAuth, async (req, res) => {
   if (!params.has("include_adult")) params.set("include_adult", "false");
 
   const cacheKey = `tmdb:${tmdbPath}?${params.toString()}`;
-  const cached = db
-    .prepare("SELECT payload_json, expires_at FROM tmdb_cache WHERE cache_key = ?")
-    .get(cacheKey);
-  if (cached && cached.expires_at > Date.now()) {
-    return res.type("application/json").send(cached.payload_json);
-  }
+  const cached = readCache(cacheKey);
+  if (cached) return res.type("application/json").send(cached);
 
   const isBearer = tmdbKey.length > 40;
   if (!isBearer) params.set("api_key", tmdbKey);
@@ -146,9 +240,7 @@ router.get("/*", requireAuth, async (req, res) => {
       ? 24 * 3600 * 1000
       : 6 * 3600 * 1000;
     const payload = JSON.stringify(upstream.json);
-    db.prepare(
-      "INSERT OR REPLACE INTO tmdb_cache (cache_key, payload_json, expires_at) VALUES (?, ?, ?)"
-    ).run(cacheKey, payload, Date.now() + ttlMs);
+    writeCache(cacheKey, payload, ttlMs);
 
     return res.type("application/json").send(payload);
   } catch (err) {

@@ -286,7 +286,7 @@
         const src = isOmdb(tmdb.key) ? "OMDb" : "TMDB";
         const msg = {
           loading: `Loading posters from ${src}…`,
-          network: `Couldn’t reach ${src}. Check your internet, or try a VPN or DNS 1.1.1.1 (some networks block it).`,
+          network: `The server couldn’t reach ${src}. Check the server’s network or firewall, then retry.`,
           limit: "Daily request limit reached (free OMDb key: 1,000 per day). Try again tomorrow.",
           error: useServer ? `Server ${src} API key was rejected. Check your .env file.` : ""
         }[tmdb.state] || `Posters connected to ${src}${useServer ? " (server)" : ""} ✓`;
