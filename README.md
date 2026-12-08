@@ -84,3 +84,8 @@ Tests marked mocked cover unavailable external services only. Live TMDB, Gemini,
 The repository includes `api/index.js` and `vercel.json`. The Express listener is used only for local `npm start`/`npm run dev`; Vercel imports the app as a serverless function.
 
 No production database or deployment action is performed automatically.
+
+
+
+Live link = https://cenematch-movie-discovery.vercel.app
+
